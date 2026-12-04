@@ -703,19 +703,60 @@ class SpfLoader():
 
       # spotify only returns 50 playlists at a time so we loop until we have them all
       # 'https://api.spotify.com/v1/me/playlists'
-      results = this.oAuthGetSpotifyObj().current_user_playlists(limit=50, offset=idx)
+      # spotify sometimes returns an empty or short page (items = []) even though 'total' says the
+      # playlists exist, and the same request returns the full page a moment later. so when a page comes
+      # back with fewer items than 'total' says it should have, we retry it a few times and keep the best result.
+      # the empty pages can persist for several seconds for the exact same url, so the retries also
+      # alternate to the equivalent 'users/{userId}/playlists' endpoint (same playlists for the logged in
+      # user, different url) in case the empty response is being served from a cache for the /me url.
+      retrySleeps = [0.5, 1.0, 2.0, 3.0, 4.0]
+      nRetries = 0
+      endpointUsed = 'me'
+      sp = this.oAuthGetSpotifyObj()
+      results = sp.current_user_playlists(limit=50, offset=idx)
+      while True:
+        plTotal = results.get('total') or 0
+        nExpected = max(0, min(50, plTotal - idx))
+        if (len(results['items']) >= nExpected) or (nRetries >= len(retrySleeps)):
+          break
+        time.sleep(retrySleeps[nRetries])
+        nRetries += 1
+        if (nRetries % 2 == 1) and session.get('mUserId'):
+          retryEndpoint = 'users'
+          retryResults = sp.user_playlists(session['mUserId'], limit=50, offset=idx)
+        else:
+          retryEndpoint = 'me'
+          retryResults = sp.current_user_playlists(limit=50, offset=idx)
+        if len(retryResults['items']) > len(results['items']):
+          results = retryResults
+          endpointUsed = retryEndpoint
       # print('>>num playlist fetched = ' + str(len(results['items'])))
       nPlRxd = len(results['items'])
 
+      # spotify can return fewer than 'limit' items in a page even when more playlists exist
+      # (unavailable/restricted playlists get dropped from the page), so a short page does NOT mean
+      # we are done. use 'next'/'total' from the response to decide when the last page was loaded.
+      plTotal = results.get('total') or 0
+      done = (results.get('next') is None) or (idx + 50 >= plTotal)
+      session['mPlBatchDiag'] = {'idx': idx, 'nPlRxd': nPlRxd, 'nExpected': nExpected, 'nRetries': nRetries, 'endpoint': endpointUsed, 'total': plTotal,
+                                 'hasNext': results.get('next') is not None, 'done': done}
+
       for i, item in enumerate(results['items']):
-        pub = 'Public' if item['public'] == True else 'Private'
-        ownerId = item['owner']['id']
-        ownerNm = item['owner']['display_name']
+        # spotify can return null entries in the playlist list (e.g. a deleted or unavailable playlist).
+        # skip them instead of letting item['public'] throw, which would abort the whole batch
+        # and silently drop every playlist after it. spotify-dedup does the same filtering.
+        if (not item) or (not item.get('id')):
+          continue
+
+        pub = 'Public' if item.get('public') == True else 'Private'
+        owner = item.get('owner') or {}
+        ownerId = owner.get('id')
+        ownerNm = owner.get('display_name')
         if (ownerId is None):
           ownerId='unknownId'
         if (ownerNm is None):
           ownerNm = 'unknownNm'
-        nTracks = item['tracks']['total']
+        nTracks = (item.get('tracks') or {}).get('total')
         if (nTracks is None):
           nTracks = 0
 
@@ -740,12 +781,12 @@ class SpfLoader():
 
       # with open('C:/Users/lfg70/.aa/LFG_Code/Python/Prj_SpotifyFinder/.lfg_work_dir/mPlDict.json', 'w') as f:
       #   json.dump(session['mPlDict'], f)
-      return [sfConst.errNone], nPlRxd
+      return [sfConst.errNone], nPlRxd, done
     except Exception:
       exTyp, exObj, exTrace = sys.exc_info()
       retVal = [sfConst.errLoadPlDict, this.getDateTm(), f"{this.fNm(this)}:{exTrace.tb_lineno}", 'Loading Playlists Failed', str(exTyp), 'last playlists successfully loaded = ' + session['mLastPlLoaded']]
       this.addErrLogEntry(retVal)
-      return retVal, 0
+      return retVal, 0, True
 
   # ---------------------------------------------------------------
   # ---------------------------------------------------------------

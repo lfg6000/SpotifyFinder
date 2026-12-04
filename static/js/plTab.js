@@ -301,14 +301,14 @@
     // console.log('__SF__plTab_afLoadPlDict()');
     let idx = 0;
     let done = false;
-    let nPlRxd = 0;
     while (done === false)
     {
       sIdx = idx;
-      nPlRxd = await plTab_afLoadPlDictBatch(idx,clearTracksDict);
-      idx += nPlRxd;
-      if (nPlRxd < 50) // when fetch less then the batchSize we are done
-        done = true;
+      // the server decides when we are done using spotify's 'next'/'total' fields.
+      // spotify can return a short page (< 50) even when more playlists exist, so we can not use
+      // the number of playlists received to detect the last page, and we always advance by the batch size.
+      done = await plTab_afLoadPlDictBatch(idx,clearTracksDict);
+      idx += 50;
       // done = true;  // stop after the first load...for testing...
     }
   }
@@ -328,11 +328,11 @@
     else
     {
       let reply = await response.json();
-      // console.log('__SF__plTab_afLoadPlDictBatch() reply = ', reply);
+      // console.log('__SF__plTab_afLoadPlDictBatch() diag = ' + JSON.stringify(reply['diag']) + ', plDictLen = ' + reply['plDictLen']);
       if (reply['errRsp'][0] !== 1)
         tabs_throwSvrErr('plTab_afLoadPlDictBatch()', reply['errRsp'], 'plTab_errInfo')
 
-      return reply['nPlRxd']
+      return reply['done'] !== false; // treat a missing value as done so we never loop forever
     }
   }
 

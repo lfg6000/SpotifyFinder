@@ -57,10 +57,8 @@ class SpfTester():
     idx = 0
     done = False
     while (done == False):
-      retVal, nPlRxd = this.oLoader.loadPlDictBatch(idx,True)
-      idx += nPlRxd
-      if (nPlRxd < 50):
-        done = True
+      retVal, nPlRxd, done = this.oLoader.loadPlDictBatch(idx,True)
+      idx += 50
 
   #-----------------------------------------------------------------------------------------------
   def tIsPlNmInPlDict(this, plNm, plDict):

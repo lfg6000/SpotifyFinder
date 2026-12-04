@@ -257,11 +257,12 @@ def Tabs():
         if (key == 'loadPlDictBatch'):
           idx = rqJson['idx']
           clearTracksDict = rqJson['clearTracksDict']
-          retVal, nPlRxd = oLoader.loadPlDictBatch(idx, clearTracksDict)
-          # print('>>/Tabs loadPlDictBatch() idx = ' + str(idx) + ', nPlRxd = ' + str(nPlRxd))
-          if ((retVal[0] == 1) and (oLoader.sMySqlDbName != '') and (nPlRxd < 50) and (clearTracksDict == True)):
+          retVal, nPlRxd, done = oLoader.loadPlDictBatch(idx, clearTracksDict)
+          # print('>>/Tabs loadPlDictBatch() idx = ' + str(idx) + ', nPlRxd = ' + str(nPlRxd) + ', done = ' + str(done))
+          if ((retVal[0] == 1) and (oLoader.sMySqlDbName != '') and (done == True) and (clearTracksDict == True)):
             oLoader.updateDbUniqueSpotifyInfo(mysql)
-          return jsonify({ 'errRsp': retVal, 'nPlRxd': nPlRxd })
+          return jsonify({ 'errRsp': retVal, 'nPlRxd': nPlRxd, 'done': done, 'diag': session.get('mPlBatchDiag'),
+                           'plDictLen': len(session['mPlDict']) })
 
         elif (key == 'getPlDict'):
           # print('>>/Tabs getPlDict')
