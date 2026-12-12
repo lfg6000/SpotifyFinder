@@ -105,10 +105,11 @@ app.config['SESSION_PERMANENT'] = True  # defaults to true
 app.config['PERMANENT_SESSION_LIFETIME'] = 43200
 
 # firefox ok with this true and 127.0.0.1
-# firefox not ok with this true and 192.168.2.10
 # chrome not ok with this true and 127.0.0.1
-# chrome not ok with this true and 192.168.2.10
-app.config['SESSION_COOKIE_SECURE'] = False     # leave this set to false for now
+# 12/11/26 - session id is now being sent over https only (secure) when running on pythonanywhere.com
+# pyany sets the PYTHONANYWHERE_DOMAIN env var so we can use that to determine if we are running on pyany or not
+# when running locally for development (not on pyany) the session id is sent over http only (not secure)
+app.config['SESSION_COOKIE_SECURE'] = bool(os.environ.get('PYTHONANYWHERE_DOMAIN'))
 
 # call from_object after all the config params are set
 app.config.from_object(__name__)
