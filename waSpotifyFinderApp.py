@@ -215,7 +215,11 @@ def oAuthCallback():
   # cookieDump('oAuthCallback', 'plDefault')
 
   # i tried putting a try/except around this code 6/8/23 but it may or may not have cause a bunch of -26/errLoadPlTracks1x errors
-  oLoader.oAuthCallback()
+  # 12/14/26 - if spotify rejected the code (already used, expired, bad secret, user clicked cancel) there is no token,
+  # so do not send the user to /Tabs where they would only see a confusing 'session expired' error;
+  # send them to the home page to try again (no auto-retry, so a persistent failure cannot loop)
+  if not oLoader.oAuthCallback():
+    return redirect("/?loginFailed=1")
   oLoader.initLoader()
   return redirect("Tabs")
 

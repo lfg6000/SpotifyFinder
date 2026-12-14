@@ -20,6 +20,11 @@
   </div>
 
   <div style="width: 60%; margin-left:20%;" class="navbarHomeBtn">
+    {% if request.args.get('loginFailed') %}
+    <div role="alert" style="background:#fff3cd; color:#664d03; border:1px solid #ffecb5; border-radius:6px; padding:8px 12px; margin-bottom:10px; font-size:16px; text-align:center;">
+      Your Spotify login didn't complete. Please click <b>Log in with Spotify</b> to try again.
+    </div>
+    {% endif %}
     <button onclick="location.href='/SpotifyLogin'" class="homeBtnLogin curPtr"><i class="fa-brands fa-spotify" aria-hidden="true"></i>&nbsp; Log in with Spotify</button>
 <!--    <h3 style="color: red;"> Pardon the inconvenience, the site is down for maintenance, will be back online later today Feb 8th, 2023</h3>-->
   </div>

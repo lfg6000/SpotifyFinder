@@ -252,6 +252,13 @@ class SpfLoader():
       session.clear()
       code = request.args.get('code')
 
+      # 12/14/26 - no code means the user clicked cancel/deny on spotify's permission dialog (spotify redirects to
+      # /oAuthCallback?error=access_denied) or the url was opened directly; get_access_token(None) would make spotipy
+      # fall back to its interactive command line flow (opens a browser tab locally, blocks/logs an error on pyany)
+      # so fail here instead and let the route send the user back to the home page
+      if not code:
+        raise Exception('oAuthCallback() no authorization code received, spotify error = ' + str(request.args.get('error')))
+
       # ask spotify for a token
       tokenInfo = spoAuth.get_access_token(code)
       # print('>>loader.oAuthCallback() acquired token value'  + ',  ' + datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
@@ -259,6 +266,7 @@ class SpfLoader():
 
       # Saving the access token along with all other token related info
       session["tokenInfo"] = tokenInfo
+      return True
 
     except Exception:
       print(f"oAuthCallback() exception, this print is trying to identify the source of the ppund 33")
@@ -266,7 +274,7 @@ class SpfLoader():
       retVal = [sfConst.errSpotiyLogin, this.getDateTm(), f"{this.fNm(this)}:{exTrace.tb_lineno}", 'oAuthCallback failed.', str(exTyp), str(exObj)]
       pprint.pprint(retVal) #pprint sorts on key
       # this.addErrLogEntry(retVal) # session not available yet
-      return
+      return False
 
   # ---------------------------------------------------------------
   def oAuthGetToken(this, session):
@@ -342,7 +350,7 @@ class SpfLoader():
     session['tokenInfo'], tokenValid = this.oAuthGetToken(session)
     session.modified = True
     if not tokenValid:
-      raise Exception('loader.oAuthGetSpotifyObj() token is not valid, session expired.')
+      raise Exception('loader.oAuthGetSpotifyObj() no valid spotify token (login did not complete or session expired).')
     sp = spotipy.Spotify(auth=session.get('tokenInfo').get('access_token'))
     return sp
 
